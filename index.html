@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Hello Kitty Blocks</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    body{
+      margin:0;
+      font-family:'Comic Sans MS','Trebuchet MS',cursive;
+      background:#fff6a8;
+      text-align:center;
+    }
+
+    /* ===== START SCREEN ===== */
+    #startScreen{
+      position:fixed;
+      inset:0;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      background:#fff6a8;
+      z-index:10;
+    }
+
+    #startScreen::before{
+      content:"";
+      position:absolute;
+      inset:0;
+      background:repeating-linear-gradient(
+        90deg,
+        #ff9ecb 0px,
+        #ff9ecb 6px,
+        transparent 6px,
+        transparent 40px
+      );
+      opacity:.35;
+    }
+
+    #startScreen h1, #startScreen button{z-index:1;}
+
+    button{
+      background:#ff4fa3;
+      color:white;
+      border:none;
+      border-radius:24px;
+      padding:14px 28px;
+      font-size:20px;
+      cursor:pointer;
+    }
+
+    /* ===== GAME ===== */
+    #gameContainer{
+      display:none;
+      flex-direction:column;
+      align-items:center;
+      padding-top:20px;
+    }
+
+    canvas{
+      background:white;
+      border:4px solid #ffb6d5;
+      border-radius:16px;
+    }
+
+    #score{font-size:20px;margin:10px;}
+
+    #mobileControls{
+      display:flex;
+      gap:12px;
+      margin-top:12px;
+    }
+
+    #mobileControls button{
+      background:#9ad0ff;
+      color:#003366;
+      font-size:22px;
+      padding:16px 20px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- START SCREEN -->
+<div id="startScreen">
+  <h1>🎀 HELLO KITTY BLOCKS 🎀</h1>
+  <button id="startBtn">START THE GAME</button>
+</div>
+
+<!-- GAME -->
+<div id="gameContainer">
+  <h1>🎀 Hello Kitty Blocks 🎀</h1>
+  <div id="score">Score: 0</div>
+  <canvas id="game" width="250" height="500"></canvas>
+
+  <div id="mobileControls">
+    <button id="leftBtn">⬅️</button>
+    <button id="downBtn">⬇️</button>
+    <button id="rightBtn">➡️</button>
+  </div>
+</div>
+
+<script>
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+const cols=10, rows=20, size=25;
+let grid=[], block=null, interval=null, score=0;
+
+// simple cute shapes (relative coordinates)
+const SHAPES=[
+  [[0,0]],                 // single
+  [[0,0],[1,0]],           // 2 horizontal
+  [[0,0],[0,1]],           // 2 vertical
+  [[0,0],[1,0],[0,1]],     // small L
+  [[0,0],[1,0],[2,0]],     // 3 horizontal
+  [[0,0],[0,1],[0,2]]      // 3 vertical
+];
+
+const COLORS=['#ff9ecb','#9ad0ff','#fff176','#ffb6d5'];
+const scoreEl=document.getElementById('score');
+
+function randomColor(){
+  return COLORS[Math.floor(Math.random()*COLORS.length)];
+}
+
+function initGrid(){
+  grid=Array.from({length:rows},()=>Array(cols).fill(null));
+}
+
+function newBlock(){
+  const shape=SHAPES[Math.floor(Math.random()*SHAPES.length)];
+  block={
+    x:4,
+    y:0,
+    color:randomColor(),
+    shape:shape
+  };
+}
+
+function startGame(){
+  document.getElementById('startScreen').style.display='none';
+  document.getElementById('gameContainer').style.display='flex';
+  score=0;
+  scoreEl.textContent='Score: 0';
+  initGrid();
+  newBlock();
+  clearInterval(interval);
+  interval=setInterval(update,400);
+}
+
+function drawKitty(x,y){
+  const cx=x*size+size/2;
+  const cy=y*size+size/2;
+  ctx.fillStyle='#000';
+  ctx.beginPath();
+  ctx.arc(cx-5,cy-4,2,0,Math.PI*2);
+  ctx.arc(cx+5,cy-4,2,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle='#ffcc33';
+  ctx.beginPath();ctx.arc(cx,cy,2,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ff4fa3';
+  ctx.beginPath();
+  ctx.arc(cx+6,cy-10,3,0,Math.PI*2);
+  ctx.arc(cx+10,cy-10,3,0,Math.PI*2);
+  ctx.fill();
+}
+
+function collides(dx,dy){
+  for(const cell of block.shape){
+    const nx=block.x+cell[0]+dx;
+    const ny=block.y+cell[1]+dy;
+    if(nx<0||nx>=cols||ny>=rows) return true;
+    if(ny>=0 && grid[ny][nx]) return true;
+  }
+  return false;
+}
+
+function update(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // draw placed blocks
+  for(let y=0;y<rows;y++){
+    for(let x=0;x<cols;x++){
+      if(grid[y][x]){
+        ctx.fillStyle=grid[y][x];
+        ctx.fillRect(x*size,y*size,size,size);
+        drawKitty(x,y);
+      }
+    }
+  }
+
+  // draw current shape
+  ctx.fillStyle=block.color;
+  for(const cell of block.shape){
+    const px=block.x+cell[0];
+    const py=block.y+cell[1];
+    ctx.fillRect(px*size,py*size,size,size);
+    drawKitty(px,py);
+  }
+
+  if(!collides(0,1)){
+    block.y++;
+  }else{
+    for(const cell of block.shape){
+      const gx=block.x+cell[0];
+      const gy=block.y+cell[1];
+      if(gy>=0) grid[gy][gx]=block.color;
+    }
+    score+=100;
+    scoreEl.textContent='Score: '+score;
+    newBlock();
+  }
+}
+
+function moveLeft(){ if(!collides(-1,0)) block.x--; }
+function moveRight(){ if(!collides(1,0)) block.x++; }
+function moveDown(){ if(!collides(0,1)) block.y++; }
+
+// controls
+document.getElementById('startBtn').onclick=startGame;
+document.getElementById('leftBtn').onclick=moveLeft;
+document.getElementById('rightBtn').onclick=moveRight;
+document.getElementById('downBtn').onclick=moveDown;
+</script>
+</body>
+</html>
